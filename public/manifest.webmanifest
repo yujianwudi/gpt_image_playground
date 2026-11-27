@@ -9,15 +9,15 @@
   "theme_color": "#111827",
   "icons": [
     {
-      "src": "./pwa-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./playground-logo.png",
+      "sizes": "640x640",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./pwa-maskable-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./playground-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ]
