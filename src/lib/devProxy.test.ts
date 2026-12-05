@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildApiUrl, getLockedApiUrl, normalizeBaseUrl } from './devProxy'
+import { buildApiUrl, buildProfileApiUrl, getLockedApiUrl, normalizeBaseUrl, normalizeDevProxyConfig, normalizeNewApiBaseUrl } from './devProxy'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -16,24 +16,51 @@ describe('normalizeBaseUrl', () => {
   })
 })
 
-describe('buildApiUrl', () => {
-  it('固定代理忽略原生服务商地址和保存的关闭状态', () => {
-    vi.stubEnv('VITE_API_PROXY_AVAILABLE', 'true')
-    vi.stubEnv('VITE_API_PROXY_LOCKED', 'true')
-    expect(buildApiUrl('https://api.x.ai/v1', 'images/generations', null, false)).toBe('/api-proxy/images/generations')
-    expect(buildApiUrl('https://ark.example.com/api/v3', 'images/generations', null, false, 'v3')).toBe('/api-proxy/images/generations')
-    expect(buildApiUrl('https://generativelanguage.googleapis.com/v1beta', 'models/gemini:generateContent', null, false, 'v1beta')).toBe('/api-proxy-google/models/gemini:generateContent')
-    expect(buildApiUrl('https://old.example.com', 'tasks/task-1', null, false)).toBe('/api-proxy/tasks/task-1')
+describe('New API 版本前缀', () => {
+  it.each([
+    ['https://example.test', ''], ['https://example.test/', ''], ['example.test/v1', ''], ['https://example.test/v1/', ''],
+    ['https://example.test/prefix', '/prefix'], ['https://example.test/prefix/', '/prefix'],
+    ['https://example.test/prefix/v1', '/prefix'], ['https://example.test/prefix/v1///', '/prefix'],
+    ['https://example.test/prefix/v1beta/', '/prefix'], ['https://example.test/prefix/api/v3/', '/prefix'], ['https://example.test/v1/tenant/v1', '/v1/tenant'],
+    ['https://example.test/gateway-v1/', '/gateway-v1'], ['https://example.test/v10', '/v10'],
+  ])('保留 %s 的部署路径并选择版本', (baseUrl, prefix) => {
+    const profile = { provider: 'new-api', baseUrl }
+    expect(normalizeNewApiBaseUrl(baseUrl)).toBe(`https://example.test${prefix}`)
+    expect(buildProfileApiUrl(profile, 'models', null, false)).toBe(`https://example.test${prefix}/v1/models`)
+    expect(buildProfileApiUrl(profile, 'models/m:generateContent', null, false, 'v1beta'))
+      .toBe(`https://example.test${prefix}/v1beta/models/m:generateContent`)
   })
 
-  it('固定代理显示地址与原生协议路径一致', () => {
+  it.each([
+    ['https://example.test/v1/tenant/v1', 'https://example.test/v1/tenant'],
+    ['https://example.test/tenant/v1beta/', 'https://example.test/tenant'],
+    ['http://v1', 'http://v1'],
+  ])('开发代理从原始目标 %s 提取部署路径', (target, root) => {
+    expect(normalizeDevProxyConfig({ target })).toMatchObject({ target: normalizeBaseUrl(target), newApiRoot: root })
+  })
+
+  it.each(['https://', 'not a host', 'ftp://example.test/path', '/relative', 'http:/example.test', 'file:///tmp/file'])('直连拒绝无效的 API 地址 %s', (baseUrl) => {
+    expect(() => buildProfileApiUrl({ provider: 'new-api', baseUrl }, 'models', null, false)).toThrow('API URL 格式无效')
+  })
+
+  it('代理由部署端选择站点，前端只发送版本和接口路径', () => {
+    const profile = { provider: 'new-api', baseUrl: 'https://ignored.example/v1' }
+    expect(buildProfileApiUrl(profile, 'responses', null, true)).toBe('/api-proxy/new-api/v1/responses')
+    const proxy = normalizeDevProxyConfig({ prefix: '/proxy', enabled: true, target: 'https://example.test/prefix/v1' })
+    expect(buildProfileApiUrl(profile, 'models/m:generateContent', proxy, true, 'v1beta')).toBe('/proxy/new-api/v1beta/models/m:generateContent')
+  })
+})
+
+describe('buildApiUrl', () => {
+  it('固定代理按协议保留网关路径和显示地址', () => {
     vi.stubEnv('VITE_API_PROXY_AVAILABLE', 'true')
     vi.stubEnv('VITE_API_PROXY_LOCKED', 'true')
     vi.stubEnv('VITE_API_PROXY_URL', 'https://gateway.example.com/proxy/v1')
-    expect(getLockedApiUrl()).toBe('https://gateway.example.com/proxy/v1')
+    const profile = { provider: 'new-api', baseUrl: 'https://example.com/v1' }
+    expect(buildProfileApiUrl(profile, 'responses', null, false)).toBe('/api-proxy/responses')
+    expect(buildProfileApiUrl(profile, 'models/m:generateContent', null, true, 'v1beta')).toBe('/api-proxy-google/models/m:generateContent')
+    expect(getLockedApiUrl('new-api')).toBe('https://gateway.example.com/proxy')
     expect(getLockedApiUrl('v1beta')).toBe('https://gateway.example.com/proxy/v1beta')
-    vi.stubEnv('VITE_API_PROXY_LOCKED', 'false')
-    expect(getLockedApiUrl()).toBeUndefined()
   })
 
   it('uses the same-origin proxy prefix when API proxy is enabled', () => {
@@ -57,6 +84,7 @@ describe('buildApiUrl', () => {
           enabled: true,
           prefix: '/openai-proxy',
           target: 'http://api.example.com/v1',
+          newApiRoot: 'http://api.example.com',
           changeOrigin: true,
           secure: false,
         },

@@ -8,8 +8,7 @@ import { suppressGlobalClicks } from '../lib/clickSuppression'
 import { ensureImageCached, getCachedImage } from '../lib/imageCache'
 import { getTopDialog } from '../lib/dialogLayers'
 import { getImageComments } from '../lib/promptImageMentions'
-import { getInputImageProfile } from '../lib/inputImageLimits'
-import { getMaskDisabledReason } from '../lib/paramCompatibility'
+import { getInputImageProfile, getImageEditSupport } from '../domain/image'
 import { CommentPin } from './CommentMarks'
 import MarkupOverlay from './input/markupOverlay'
 import { CloseIcon, EditIcon, RefreshIcon } from './icons'
@@ -33,7 +32,7 @@ export default function Lightbox() {
   const setLightboxImageId = useStore((s) => s.setLightboxImageId)
   const maskDraft = useStore((s) => s.maskDraft)
   const clearMaskDraft = useStore((s) => s.clearMaskDraft)
-  const maskDisabledReason = useStore((s) => getMaskDisabledReason(getInputImageProfile(s), s.params.output_format))
+  const maskDisabledReason = useStore((s) => getImageEditSupport(getInputImageProfile(s), s.params, s.settings, s.appMode === 'agent', s.inputImages.length).maskDisabledReason)
   const lightboxContext = useStore((s) => s.lightboxContext)
   const inputImages = useStore((s) => s.inputImages)
   const lightboxMarkupIds = useStore((s) => s.lightboxMarkupIds)
@@ -837,7 +836,7 @@ function LightboxInner({ src, comments, imageId, markupImageId, maskPreviewSrc, 
                 <CommentPin index={idx} />
               </button>
               {/* 收起时向气泡一侧缩小淡出 */}
-              <span className={`absolute bottom-0 w-max max-w-[18rem] whitespace-pre-wrap break-words rounded-xl border border-gray-200/80 bg-white/95 px-3 py-2 text-sm leading-snug text-gray-800 shadow-lg backdrop-blur-md transition-[opacity,transform] duration-150 ease-out dark:border-white/[0.08] dark:bg-gray-800/95 dark:text-gray-100 ${
+              <span className={`absolute bottom-0 w-max max-w-[18rem] whitespace-pre-wrap break-words rounded-xl border border-line bg-popover px-3 py-2 text-sm leading-snug text-fg shadow-lg backdrop-blur-md transition-[opacity,transform] duration-150 ease-out ${
                 comment.x > 0.6 ? 'right-full mr-1.5 origin-bottom-right' : 'left-full ml-1.5 origin-bottom-left'
               } ${hiddenCommentIndexes.includes(idx) ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
                 {comment.text}
@@ -882,7 +881,7 @@ function LightboxInner({ src, comments, imageId, markupImageId, maskPreviewSrc, 
           </button>
           <button
             type="button"
-            className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-500 px-5 py-2.5 text-sm font-medium text-white shadow-md transition hover:bg-blue-600 hover:shadow-blue-500/25 active:scale-95"
+            className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl btn-primary px-5 py-2.5 text-sm font-medium shadow-md transition hover:shadow-blue-500/25 active:scale-95"
             onClick={onRemoveMask ?? onEdit}
           >
             {onRemoveMask ? <CloseIcon className="w-4 h-4" /> : <EditIcon className="w-4 h-4" />}
