@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gpt-image-playground-v0.9.10'
+const CACHE_NAME = 'gpt-image-playground-v0.9.11'
 const APP_SHELL = [
   './',
   './index.html',

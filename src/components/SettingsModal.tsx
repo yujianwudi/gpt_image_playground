@@ -44,7 +44,7 @@ export default function SettingsModal() {
   const draftRef = useRef(draft)
   draftRef.current = draft
   const [showZipDownloadRouteManager, setShowZipDownloadRouteManager] = useState(false)
-  const [modelListProfile, setModelListProfile] = useState<(ApiProfile & { modelList?: CustomProviderDefinition['modelList'] }) | null>(null)
+  const [modelListProfile, setModelListProfile] = useState<(ApiProfile & { modelList?: CustomProviderDefinition['modelList']; customProvider?: CustomProviderDefinition | null }) | null>(null)
   const [showFontLicenses, setShowFontLicenses] = useState(false)
   const [providerEditor, setProviderEditor] = useState<{ provider: CustomProviderDefinition | null } | null>(null)
   const [activeTab, setActiveTab] = useState<SettingsTab>('api')
@@ -314,6 +314,7 @@ export default function SettingsModal() {
                     ...activeProfile,
                     apiProxy: proxy.available && proxy.checked,
                     modelList: providerAdapter.customProvider?.modelList,
+                    customProvider: providerAdapter.customProvider,
                   })}
                   onCopyImportUrl={setCopyImportUrlProfile}
                 />
@@ -346,6 +347,7 @@ export default function SettingsModal() {
       {modelListProfile && (
         <ModelListModal
           profile={modelListProfile}
+          customProvider={modelListProfile.customProvider}
           mapping={modelListProfile.modelList}
           onClose={() => setModelListProfile(null)}
           onSave={(models) => {
