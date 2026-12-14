@@ -1,6 +1,7 @@
 import type { ApiProfile } from '../types'
 import { buildProfileApiUrl, readClientDevProxyConfig, shouldUseApiProxy } from '../lib/devProxy'
 import { isRecord } from '../lib/isRecord'
+import { t } from '../i18n'
 import { isEventStreamResponse, readJsonServerSentEvents } from '../lib/serverSentEvents'
 import { appendStreamingFormatHint } from './imagePipeline'
 
@@ -28,7 +29,7 @@ export function parseImageDataUrl(dataUrl: string): { mimeType: string; data: st
   return match ? { mimeType: match[1], data: match[2] } : null
 }
 
-export function getGeminiErrorMessage(payload: Record<string, unknown>, fallback = 'Gemini 请求失败'): string | null {
+export function getGeminiErrorMessage(payload: Record<string, unknown>, fallback = t('runtimeErrors.geminiRequestFailed')): string | null {
   if (typeof payload.error === 'string' && payload.error.trim()) return payload.error.trim()
   if (!isRecord(payload.error)) return null
   const message = typeof payload.error.message === 'string' ? payload.error.message.trim() : ''
@@ -45,6 +46,7 @@ export async function consumeGeminiResponse(
     signals?: Array<AbortSignal | undefined>
     errorFallback?: string
     onComplete?: () => void
+    acceptInterruptedStream?: () => boolean
   },
 ): Promise<{ isStream: boolean; rawPayload?: unknown }> {
   const getEventErrorMessage = (event: Record<string, unknown>) =>
@@ -53,6 +55,7 @@ export async function consumeGeminiResponse(
   if (options.stream && isEventStreamResponse(response)) {
     await readJsonServerSentEvents(response, (event) => onChunk(event, true), {
       signals: options.signals,
+      acceptInterruptedStream: options.acceptInterruptedStream,
       formatErrorMessage: appendStreamingFormatHint,
       getEventErrorMessage,
     }).finally(() => options.onComplete?.())

@@ -5,6 +5,7 @@ import { isSeedream55Plus } from '../domain/image/modelSupport'
 import { alphaMaskToBinaryPngDataUrl } from '../lib/canvasImage'
 import { getFalProxyUrl } from '../lib/defaultApiUrl'
 import { isApiProxyLocked } from '../lib/devProxy'
+import { t } from '../i18n'
 import { parseImageSearchGrounding } from '../lib/imageSearch'
 import { apiFetch } from '../lib/platform'
 import { parseImageDimensions } from '../lib/size'
@@ -44,7 +45,7 @@ function mapFalEndpoint(model: string, isEdit: boolean, isSvg = false): string {
 }
 
 function createProfileFalClient(profile: ApiProfile) {
-  if (isApiProxyLocked()) throw new Error('当前固定网关不支持 fal.ai 队列协议，请选择网关支持的服务商。')
+  if (isApiProxyLocked()) throw new Error(t('apiSettingsTab.lockedFalQueueUnsupported'))
   return createFalClient({
     credentials: profile.apiKey,
     suppressLocalCredentialsWarning: true,
@@ -168,8 +169,8 @@ async function parseFalResult(payload: FalApiResponse, params: TaskParams, custo
   if (!items.length) {
     const err = new Error(
       customBaseUrlLabel
-        ? `${customBaseUrlLabel} 没有返回可识别的图片数据，请查看原始响应内容确认实际返回的数据结构。如果当前接口与 fal.ai 格式不兼容，建议创建并使用「自定义服务商」配置。`
-        : 'fal.ai 未返回可用图片数据',
+        ? t('runtimeErrors.falCustomBaseUrlNoRecognizableImages', { host: customBaseUrlLabel })
+        : t('appMessages.falAiReturnedNoUsableImageData'),
     )
     if (customBaseUrlLabel) {
       Object.assign(err, { rawResponsePayload: JSON.stringify(payload, null, 2) })

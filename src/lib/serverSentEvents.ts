@@ -1,6 +1,9 @@
+import { t } from '../i18n'
+
 export interface ReadJsonServerSentEventsOptions {
   signals?: Array<AbortSignal | undefined>
   isComplete?: () => boolean
+  acceptInterruptedStream?: () => boolean
   formatErrorMessage?: (message: string) => string
   getEventErrorMessage?: (event: Record<string, unknown>) => string | null
 }
@@ -37,7 +40,7 @@ export async function readJsonServerSentEvents(
   onEvent: (event: Record<string, unknown>) => void | Promise<void>,
   options: ReadJsonServerSentEventsOptions = {},
 ): Promise<void> {
-  if (!response.body) throw new Error('接口未返回可读取的流式响应')
+  if (!response.body) throw new Error(t('runtimeErrors.noReadableStreamingResponse'))
 
   const signals = options.signals ?? []
   const reader = response.body.getReader()
@@ -76,8 +79,16 @@ export async function readJsonServerSentEvents(
   try {
     while (true) {
       throwIfAborted(...signals)
-      const { value, done } = await reader.read()
-      throwIfAborted(...signals)
+      let chunk: ReadableStreamReadResult<Uint8Array>
+      try {
+        chunk = await reader.read()
+        throwIfAborted(...signals)
+      } catch (err) {
+        // 仅允许保留断流前已确认的结果，解析和服务端错误仍向上抛出。
+        if (options.acceptInterruptedStream?.()) return
+        throw err
+      }
+      const { value, done } = chunk
       if (done) break
       buffer += decoder.decode(value, { stream: true })
 
@@ -98,7 +109,7 @@ export async function readJsonServerSentEvents(
     throwIfAborted(...signals)
     if (buffer.trim()) await processBlock(buffer)
     if (!hasDataLine) {
-      const message = '未从流式响应中解析到有效的 data 事件'
+      const message = t('runtimeErrors.noValidSseDataEvents')
       throw new Error(options.formatErrorMessage?.(message) ?? message)
     }
   } catch (err) {

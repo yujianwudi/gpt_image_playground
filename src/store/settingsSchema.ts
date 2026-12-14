@@ -31,24 +31,8 @@ export { normalizeDeploymentProfileEntries, validateDeploymentProviderIds } from
 
 export type AppSettingScope = 'sync' | 'local' | 'legacy' | 'entity'
 
-/**
- * 全部 AppSettings 字段的归属分类：
- * - sync：随云同步与备份迁移的全局偏好
- * - local：仅本机生效，不参与云同步，也不被导入覆盖
- * - legacy：旧版顶层活跃配置镜像字段，用于旧版导入与查询参数兼容
- * - entity：作为独立实体集合同步与合并的配置/服务商列表
- */
-export const APP_SETTINGS_SCOPE = {
-  baseUrl: 'legacy',
-  apiKey: 'legacy',
-  model: 'legacy',
-  timeout: 'legacy',
-  apiMode: 'legacy',
-  codexCli: 'legacy',
-  apiProxy: 'legacy',
-  streamImages: 'legacy',
-  streamPartialImages: 'legacy',
-  customProviders: 'entity',
+// 未保存字段清单的两代本机基线，字段范围固定，供跨版本升级时还原哈希。
+const SYNC_PREFS_0_9_11 = {
   providerOrder: 'sync',
   clearInputAfterSubmit: 'sync',
   persistInputOnRestart: 'sync',
@@ -60,7 +44,6 @@ export const APP_SETTINGS_SCOPE = {
   imagePromptHints: 'sync',
   taskCompletionNotification: 'sync',
   autoCheckUpdate: 'sync',
-  writeLogFile: 'local',
   enterSubmit: 'sync',
   privacyModeShortcut: 'sync',
   colorMode: 'sync',
@@ -75,7 +58,6 @@ export const APP_SETTINGS_SCOPE = {
   batchPromptConcurrency: 'sync',
   referenceImageEditAction: 'sync',
   zipDownloadRoutes: 'sync',
-  saveLocationMode: 'local',
   agentScrollToBottomAfterSubmit: 'sync',
   agentMaxToolRounds: 'sync',
   agentWebSearch: 'sync',
@@ -83,8 +65,39 @@ export const APP_SETTINGS_SCOPE = {
   agentApiConfigMode: 'sync',
   agentTextProfileId: 'sync',
   agentImageProfileId: 'sync',
-  profiles: 'entity',
   activeProfileId: 'sync',
+} as const
+
+const SYNC_PREFS_0_10_0 = {
+  ...SYNC_PREFS_0_9_11,
+  showTaskNavigationBar: 'sync',
+  language: 'sync',
+} as const
+
+export const LEGACY_SYNC_PREFERENCE_KEYS = [Object.keys(SYNC_PREFS_0_10_0), Object.keys(SYNC_PREFS_0_9_11)]
+
+/**
+ * 全部 AppSettings 字段的归属分类：
+ * - sync：随云同步与备份迁移的全局偏好
+ * - local：仅本机生效，不参与云同步，也不被导入覆盖
+ * - legacy：旧版顶层活跃配置镜像字段，用于旧版导入与查询参数兼容
+ * - entity：作为独立实体集合同步与合并的配置/服务商列表
+ */
+export const APP_SETTINGS_SCOPE = {
+  ...SYNC_PREFS_0_10_0,
+  baseUrl: 'legacy',
+  apiKey: 'legacy',
+  model: 'legacy',
+  timeout: 'legacy',
+  apiMode: 'legacy',
+  codexCli: 'legacy',
+  apiProxy: 'legacy',
+  streamImages: 'legacy',
+  streamPartialImages: 'legacy',
+  customProviders: 'entity',
+  writeLogFile: 'local',
+  saveLocationMode: 'local',
+  profiles: 'entity',
 } as const satisfies Record<keyof AppSettings, AppSettingScope>
 
 type KeysWithScope<S extends AppSettingScope> = {
@@ -186,6 +199,7 @@ export function normalizeSettings(input: Partial<AppSettings> | unknown): AppSet
     persistInputOnRestart: typeof record.persistInputOnRestart === 'boolean' ? record.persistInputOnRestart : true,
     reuseTaskApiProfileTemporarily: typeof record.reuseTaskApiProfileTemporarily === 'boolean' ? record.reuseTaskApiProfileTemporarily : false,
     alwaysShowRetryButton: typeof record.alwaysShowRetryButton === 'boolean' ? record.alwaysShowRetryButton : false,
+    showTaskNavigationBar: typeof record.showTaskNavigationBar === 'boolean' ? record.showTaskNavigationBar : true,
     saveTasksToActiveFavoriteCollection: typeof record.saveTasksToActiveFavoriteCollection === 'boolean' ? record.saveTasksToActiveFavoriteCollection : true,
     retryMode: normalizeRetryMode(record.retryMode, record.alwaysShowRetryButton === true),
     allowPromptRewrite: typeof record.allowPromptRewrite === 'boolean' ? record.allowPromptRewrite : false,
@@ -196,6 +210,7 @@ export function normalizeSettings(input: Partial<AppSettings> | unknown): AppSet
     enterSubmit: typeof record.enterSubmit === 'boolean' ? record.enterSubmit : false,
     privacyModeShortcut: normalizeShortcutSetting(record.privacyModeShortcut, DEFAULT_PRIVACY_MODE_SHORTCUT),
     colorMode: record.colorMode === 'light' || record.colorMode === 'dark' ? record.colorMode : 'system',
+    language: record.language === 'zh-CN' || record.language === 'en' ? record.language : 'auto',
     uiFont: normalizeFontMode(record.uiFont),
     uiFontName: typeof record.uiFontName === 'string' ? record.uiFontName.trim() : '',
     monoFont: normalizeFontMode(record.monoFont),
